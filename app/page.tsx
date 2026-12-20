@@ -45,6 +45,8 @@ const sampleTrips: Trip[] = [
 export default function Home() {
   const [search, setSearch] = useState("");
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
 
   const filteredTrips = sampleTrips.filter(
     (trip) =>
@@ -52,6 +54,48 @@ export default function Home() {
       trip.to.includes(search) ||
       trip.departureTime.includes(search)
   );
+
+  async function handleConfirmBooking() {
+    if (!selectedTrip) return;
+    setLoading(true);
+    setMessage(null);
+
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+      const res = await fetch(`${supabaseUrl}/rest/v1/bookings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: supabaseKey || "",
+          Authorization: `Bearer ${supabaseKey || ""}`,
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({
+          trip_from: selectedTrip.from,
+          trip_to: selectedTrip.to,
+          departure_time: selectedTrip.departureTime,
+          price: selectedTrip.price,
+        }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        setMessage(`خطأ من Supabase: ${errText}`);
+      } else {
+        setMessage("تم تسجيل الحجز بنجاح!");
+        setTimeout(() => {
+          setSelectedTrip(null);
+          setMessage(null);
+        }, 1200);
+      }
+    } catch (err) {
+      setMessage("تعذّر الاتصال بقاعدة البيانات.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <main
@@ -141,11 +185,17 @@ export default function Home() {
                   {/* السعر وزر الحجز */}
                   <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-800">
                     <div className="text-xl font-extrabold text-emerald-400">
-                      {trip.price} <span className="text-xs font-normal text-slate-300">دج</span>
+                      {trip.price}{" "}
+                      <span className="text-xs font-normal text-slate-300">
+                        دج
+                      </span>
                     </div>
                     <button
                       disabled={isFull}
-                      onClick={() => setSelectedTrip(trip)}
+                      onClick={() => {
+                        setMessage(null);
+                        setSelectedTrip(trip);
+                      }}
                       className={`px-5 py-2.5 rounded-xl text-sm font-bold transition ${
                         isFull
                           ? "bg-slate-800 text-slate-500 cursor-not-allowed"
@@ -162,7 +212,7 @@ export default function Home() {
         )}
       </section>
 
-      {/* نافذة تأكيد الحجز (مؤقتة للتجربة) */}
+      {/* نافذة تأكيد الحجز */}
       {selectedTrip && (
         <div className="fixed inset-0 z-20 bg-black/70 flex items-center justify-center p-5">
           <div className="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 p-6 space-y-4">
@@ -181,15 +231,27 @@ export default function Home() {
                 <strong>السعر:</strong> {selectedTrip.price} دج
               </p>
             </div>
+
+            {message && (
+              <p className="text-xs p-2.5 rounded-lg bg-slate-800 text-emerald-400">
+                {message}
+              </p>
+            )}
+
             <div className="flex gap-2 pt-2">
               <button
-                onClick={() => setSelectedTrip(null)}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm"
+                disabled={loading}
+                onClick={handleConfirmBooking}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold text-sm"
               >
-                تم
+                {loading ? "جاري الحفظ..." : "تم"}
               </button>
               <button
-                onClick={() => setSelectedTrip(null)}
+                disabled={loading}
+                onClick={() => {
+                  setSelectedTrip(null);
+                  setMessage(null);
+                }}
                 className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm"
               >
                 إغلاق
