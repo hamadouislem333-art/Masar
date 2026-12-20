@@ -45,6 +45,9 @@ const sampleTrips: Trip[] = [
 export default function Home() {
   const [search, setSearch] = useState("");
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
+  const [customerName, setCustomerName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [seatsCount, setSeatsCount] = useState(1);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -57,6 +60,11 @@ export default function Home() {
 
   async function handleConfirmBooking() {
     if (!selectedTrip) return;
+    if (!customerName.trim() || !phone.trim()) {
+      setMessage("يرجى إدخال الاسم ورقم الهاتف.");
+      return;
+    }
+
     setLoading(true);
     setMessage(null);
 
@@ -73,10 +81,10 @@ export default function Home() {
           Prefer: "return=minimal",
         },
         body: JSON.stringify({
-          trip_from: selectedTrip.from,
-          trip_to: selectedTrip.to,
-          departure_time: selectedTrip.departureTime,
-          price: selectedTrip.price,
+          customer_name: customerName.trim(),
+          phone: phone.trim(),
+          seats_count: seatsCount,
+          status: "pending",
         }),
       });
 
@@ -85,6 +93,9 @@ export default function Home() {
         setMessage(`خطأ من Supabase: ${errText}`);
       } else {
         setMessage("تم تسجيل الحجز بنجاح!");
+        setCustomerName("");
+        setPhone("");
+        setSeatsCount(1);
         setTimeout(() => {
           setSelectedTrip(null);
           setMessage(null);
@@ -230,6 +241,32 @@ export default function Home() {
               <p>
                 <strong>السعر:</strong> {selectedTrip.price} دج
               </p>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              <input
+                type="text"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="الاسم الكامل"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm"
+              />
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="رقم الهاتف"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm"
+              />
+              <input
+                type="number"
+                min={1}
+                max={selectedTrip.seatsAvailable}
+                value={seatsCount}
+                onChange={(e) => setSeatsCount(Number(e.target.value) || 1)}
+                placeholder="عدد المقاعد"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm"
+              />
             </div>
 
             {message && (
